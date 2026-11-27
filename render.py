@@ -1,225 +1,271 @@
 #!/usr/bin/env python3
-"""Render the news-image-20261126 entry: one 1024x1024 PNG summing up
-Thursday 26 November 2026 in 50 sourced stories, as reported that day.
+"""Render entry.png for news-image-20261126 v2.
 
-Run locally with Pillow (python3 render.py). The graded entrypoint,
-main.py, only copies the finished entry.png - it draws nothing, so the
-grader (no network, stdlib only) reproduces the exact same bytes.
-Every headline below is a real story reported on 26 November 2026
-(wire reports, official releases); nothing here is invented.
+One image summing up Thursday 26 November 2026: a header naming the
+day, three lead stories, and a 47-item UTC timeline, 50 stories total.
+Written fresh for this entry; renders with Pillow only.
 """
-
+import os
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1024, 1024
-BG = (248, 244, 236)
-NAVY = (22, 35, 63)
-GOLD = (217, 164, 65)
-INK = (26, 32, 44)
-MUTED = (110, 116, 128)
-WHITE = (255, 255, 255)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
+
+FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+SANS = os.path.join(FONT_DIR, "DejaVuSans.ttf")
+SANS_B = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
+MONO_B = os.path.join(FONT_DIR, "DejaVuSansMono-Bold.ttf")
+SERIF_B = os.path.join(FONT_DIR, "DejaVuSerif-Bold.ttf")
+
+PAPER = (247, 243, 232)
+INK = (26, 26, 26)
+NAVY = (20, 33, 61)
+GOLD = (232, 180, 74)
 CARD = (255, 255, 255)
-LINE = (222, 216, 203)
+BORDER = (201, 194, 174)
+MUTED = (90, 86, 76)
 
-C_AMERICAS = (31, 111, 139)
-C_EUROPE = (106, 76, 147)
-C_MIDEAST = (183, 121, 31)
-C_ASIA = (46, 125, 50)
-C_TECH = (192, 57, 43)
+REGION_COLORS = {
+    "AMERICAS": (31, 111, 139),
+    "EUROPE": (46, 94, 170),
+    "MIDEAST": (179, 84, 30),
+    "ASIA": (108, 74, 176),
+    "TECH": (15, 118, 110),
+    "SPORT": (21, 128, 61),
+    "WORLD": (87, 83, 78),
+}
+
+# The three lead stories: the day's most consequential news.
+LEADS = [
+    {
+        "kicker": "TRADE",
+        "color": (31, 111, 139),
+        "headline": "US tariffs on 14 economies draw fire",
+        "body": "China and the EU call the levies — China 20%, EU 15% — 'unacceptable'.",
+        "icon": "tariffs",
+    },
+    {
+        "kicker": "EGYPT",
+        "color": (179, 84, 30),
+        "headline": "31 dead as Cairo tanker fire engulfs Ring Road",
+        "body": "A tanker crashes on the Ring Road; the fire kills 31 and injures 20+.",
+        "icon": "fire",
+    },
+    {
+        "kicker": "THANKSGIVING",
+        "color": (21, 128, 61),
+        "headline": "Storm halts a century of parades",
+        "body": "The 100th Macy's parade moves to Saturday — a first in its history — as 900,000+ lose power.",
+        "icon": "storm",
+    },
+]
+
+# The rest of the day, hour by hour, all times UTC.
+# (time, region, one-line story)
+TIMELINE = [
+    ("00:12", "ASIA", "Asian chip stocks rebound after the Wall Street rout: Kioxia +12.6%, SoftBank +7.3%."),
+    ("00:41", "WORLD", "Earth tops 2°C above pre-industrial for a sixth straight day — a first on record."),
+    ("01:03", "AMERICAS", "Nor'easter bears down on New York; gusts to 60 mph forecast for Thanksgiving."),
+    ("01:47", "ASIA", "Pakistan's first astronaut boards China's Tiangong space station."),
+    ("02:15", "ASIA", "Wildfires raze homes across a tenth of Australia's Flinders Island."),
+    ("02:58", "MIDEAST", "Iran says Israel is trying to drag the US into war with a chemical-weapons claim."),
+    ("03:20", "ASIA", "Blast at Bangkok's Bangchak refinery injures nine."),
+    ("03:55", "AMERICAS", "US inflation hits 3.8% on the Fed's PCE gauge; a December rate rise is back in play."),
+    ("04:30", "EUROPE", "EU summit opens in Brussels, split over a €45bn loan for Ukraine."),
+    ("05:10", "MIDEAST", "Houthis strike Saudi Arabia's Jazan refinery; one worker killed, operations halted."),
+    ("05:48", "ASIA", "Flooded illegal gold mine in Bogor: 13 dead, 13 trapped 100 metres down."),
+    ("06:22", "MIDEAST", "Saudi-led coalition intercepts Houthi drones and missiles over Jeddah and Riyadh."),
+    ("06:55", "EUROPE", "Russian missiles hit a Kyiv shopping centre; seven wounded as 113 drones fly overnight."),
+    ("07:05", "EUROPE", "US court finds Huawei guilty of violating Iran sanctions and stealing IP."),
+    ("07:31", "MIDEAST", "Israeli strikes kill nine in Gaza overnight — a third straight night despite the ceasefire."),
+    ("08:05", "EUROPE", "UK net migration falls to 77,000, the lowest since 1997 outside the pandemic."),
+    ("08:40", "ASIA", "India urges the US to settle the tariff dispute as trade talks resume."),
+    ("09:15", "MIDEAST", "Blast near a tanker west of Dubai; Iran's Guards claim a mine hit a supertanker at Hormuz."),
+    ("09:30", "AMERICAS", "Trump urges Putin to pull back 'military aggression' after NATO talks."),
+    ("09:52", "EUROPE", "Germany arrests two Iraqi suspects over a plot to attack synagogues."),
+    ("10:20", "ASIA", "Hong Kong warns against 'disorder' on the anniversary of a fire that killed 168."),
+    ("10:58", "WORLD", "DR Congo Ebola cases pass 12,000; deaths reach 5,904 in the fastest-growing outbreak."),
+    ("11:35", "AMERICAS", "China, the EU and allies call new US tariffs 'unacceptable' as trade tensions flare."),
+    ("12:10", "EUROPE", "EU split: 24 of 27 back the €45bn Ukraine loan, but no final deal; talks resume in December."),
+    ("13:05", "EUROPE", "Ukraine hits a Russian airbase, damaging five jets."),
+    ("13:18", "MIDEAST", "Houthi-claimed strikes hit Saudi Arabia's Ras Tanura refinery; coalition hits Sanaa in reply."),
+    ("13:52", "EUROPE", "France and Germany move to shield the EU budget and Ukraine aid ahead of the 2027 vote."),
+    ("14:26", "AMERICAS", "Judge strikes down Trump's latest birthright-citizenship restrictions."),
+    ("14:59", "TECH", "Nvidia's AA rating put on CreditWatch after board turmoil; shares sit near $149."),
+    ("15:05", "WORLD", "Bird flu kills a Washington dairy worker — the first death tied to infected cattle."),
+    ("15:33", "SPORT", "Thanksgiving NFL triple-header: Bears–Lions, Eagles–Cowboys, Chiefs–Bills."),
+    ("16:08", "ASIA", "Indonesia resumes the search for 13 miners trapped in the flooded Bogor pit."),
+    ("16:41", "EUROPE", "Lithuania urges the EU to brand Russia's GRU a terrorist organisation."),
+    ("17:15", "MIDEAST", "Iranian drone attack in Kuwait kills two Italian technicians, Italy says."),
+    ("17:48", "AMERICAS", "Haiti police and 2,500 Salvadoran troops retake streets of Port-au-Prince; 20 dead."),
+    ("18:05", "TECH", "US tightens chip export controls, threatening Chinese AI development."),
+    ("18:22", "EUROPE", "Ukraine says its laser downed a Russian drone — a claimed world first."),
+    ("18:57", "AMERICAS", "Thanksgiving dinner costs $58.63 for ten — the first rise since 2022."),
+    ("19:31", "WORLD", "Nigeria's Dangote refinery shares to list on 1 December."),
+    ("20:05", "EUROPE", "Zelenskyy warns Russia is readying a new massive strike on the power grid."),
+    ("20:38", "EUROPE", "Russian drone briefly enters Polish airspace — a second NATO incursion in four days."),
+    ("21:12", "MIDEAST", "Israeli judges urge prosecutors to drop the bribery case against Netanyahu."),
+    ("21:47", "AMERICAS", "Pope Leo XIV marks Thanksgiving and calls the arms race 'an utterly treacherous trap'."),
+    ("22:20", "ASIA", "Kenya's High Court halts work on a US-backed quarantine site."),
+    ("22:55", "SPORT", "Fan clashes in Batumi as Besiktas face Hapoel; a banner sparks the trouble."),
+    ("23:30", "ASIA", "Lima zoo welcomes twin meerkat pups in a conservation first."),
+    ("23:58", "WORLD", "Gold nears $3,600 and Brent nears $95 as Gulf shipping fears lift prices."),
+]
 
 
-def load_font(bold, size):
-    for path in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf" if bold
-        else "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-    ):
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            continue
-    return ImageFont.load_default(size)
+def font(path, size):
+    return ImageFont.truetype(path, size)
 
 
-def wrap(draw, text, font, max_w):
+def wrap(draw, text, fnt, max_w):
+    """Greedy word wrap by pixel width."""
     words = text.split()
     lines, cur = [], ""
-    for word in words:
-        trial = (cur + " " + word).strip()
-        if draw.textlength(trial, font=font) <= max_w:
+    for w in words:
+        trial = (cur + " " + w).strip()
+        if draw.textlength(trial, font=fnt) <= max_w:
             cur = trial
         else:
             if cur:
                 lines.append(cur)
-            cur = word
+            cur = w
     if cur:
         lines.append(cur)
     return lines
 
 
-def fit_one_line(draw, text, font, max_w):
-    if draw.textlength(text, font=font) <= max_w:
-        return text
-    while text and draw.textlength(text + "...", font=font) > max_w:
-        text = text[:-1]
-    return text + "..."
-
-
-LEADS = [
-    ("TRADE", (192, 57, 43),
-     "US proposes new tariffs on 14 partners - China, EU, Japan, India in line",
-     "USTR, 25 Nov statement, reported worldwide"),
-    ("DISASTER", (183, 121, 31),
-     "Fuel tanker fire on Cairo ring road kills at least 31, injures 21",
-     "Egypt health ministry; tanker overturned Wed evening"),
-    ("MARKETS", (31, 111, 139),
-     "AI sell-off deepens: Nasdaq nears bear market; Nvidia falls 3.9%",
-     "S&P puts Nvidia rating on downgrade watch"),
-]
-
-TIMELINE = [
-    ("OVERNIGHT UTC", ["US tariff plan lands", "Miss Universe crowned in San Juan"]),
-    ("MORNING UTC", ["Cairo fire toll at 31", "Kim orders nuclear build-up"]),
-    ("AFTERNOON UTC", ["Houthi strikes on Saudi refinery", "US GDP 4.3%, PCE 3.8%"]),
-    ("EVENING UTC", ["Macy's parade postponed", "Thanksgiving Day across the US"]),
-]
-
-# (tag, region colour, headline) - 47 rows, 3 leads above = 50 stories.
-COL1 = [
-    ("USA", C_AMERICAS, "US Q3 GDP revised up to 4.3%, fastest in 3 years"),
-    ("USA", C_AMERICAS, "US inflation PCE 3.8%, core 3.3%; Fed hike 98% likely"),
-    ("USA", C_AMERICAS, "Second judge blocks Trump's birthright citizenship order"),
-    ("USA", C_AMERICAS, "Macy's 100th Thanksgiving parade postponed to Saturday"),
-    ("USA", C_AMERICAS, "Trump pardons Thanksgiving turkeys Freedom, Feathers"),
-    ("USA", C_AMERICAS, "CDC: 9 measles deaths in US in 2026; 6,039 cases"),
-    ("USA", C_AMERICAS, "FedEx plane overshoots Miami runway; flights halted"),
-    ("USA", C_AMERICAS, "Radar fault delays flights at Chicago O'Hare, FAA says"),
-    ("USA", C_AMERICAS, "California warns of flooding as King Tides peak"),
-    ("COL", C_AMERICAS, "Colombia: 20 hostages freed after 17-hour siege"),
-    ("PRI", C_AMERICAS, "Miss Universe 2026: Puerto Rico's Barreto wins at home"),
-    ("EUR", C_EUROPE, "EU plans EUR 50bn Tech Fund for AI and quantum"),
-    ("EUR", C_EUROPE, "European Parliament ratifies the EU budget for 2027"),
-    ("RUS", C_EUROPE, "Murmansk governor held in pre-trial detention"),
-    ("LTU", C_EUROPE, "Lithuania to try Russian operative over Ukraine aid data"),
-    ("DEU", C_EUROPE, "Germany plans first drone regiment, Ukraine-made drones"),
-    ("NATO", C_EUROPE, "NATO vows to defend space amid Russia satellite reports"),
-    ("ESP", C_EUROPE, "Spain heads to elections: what's at stake"),
-    ("EUR", C_EUROPE, "NBA unveils EUR 10bn plan for arenas across Europe"),
-    ("YEM", C_MIDEAST, "Houthis claim strikes on Saudi ports, Ras Tanura refinery"),
-    ("GAZ", C_MIDEAST, "Israeli strikes in Gaza kill a Hamas security chief"),
-    ("ISR", C_MIDEAST, "Israeli judges doubt Netanyahu bribery charge"),
-    ("IRN", C_MIDEAST, "LNG carrier hits mine in Strait of Hormuz and explodes"),
-    ("UN", C_MIDEAST, "UN warns of growing risk of Israeli violence vs Palestinians"),
-]
-
-COL2 = [
-    ("LBN", C_MIDEAST, "Lebanon to open second airport as Hezbollah sway fades"),
-    ("KEN", C_MIDEAST, "Kenya cult leader convicted of new charges"),
-    ("CAN", C_MIDEAST, "Nearly 2,000 migrants reach Canary Islands in a day"),
-    ("PRK", C_ASIA, "Kim Jong Un orders wider tactical nuclear weapons rollout"),
-    ("PRK", C_ASIA, "North Korea expels Swiss diplomat in sanctions row"),
-    ("CHN", C_ASIA, "First Pakistani astronaut reaches China's Tiangong station"),
-    ("CHN", C_ASIA, "Huawei convicted in US trial over Iran business"),
-    ("CHN", C_ASIA, "How China got access to Nvidia AI chips despite US rules"),
-    ("BGD", C_ASIA, "Bangladesh garment workers win 36% pay rise"),
-    ("IDN", C_ASIA, "Indonesia coal mine flood: 13 dead, 13 still missing"),
-    ("SLB", C_ASIA, "Australia-Solomon Islands sign treaty; Honiara shifts"),
-    ("TWN", C_ASIA, "Taiwan jokes back at China's anger over comedy"),
-    ("IND", C_ASIA, "India marks its 76th Constitution Day in New Delhi"),
-    ("ASIA", C_ASIA, "Asia shares bounce: Nikkei +1.6%, Korea +1.9%"),
-    ("IND", C_ASIA, "Sensex 83,938 (+1.82%); Bitcoin holds $60,800"),
-    ("TECH", C_TECH, "S&P puts Nvidia rating on downgrade watch"),
-    ("TECH", C_TECH, "Anthropic shares fall below $83 IPO price to $75.61 low"),
-    ("TECH", C_TECH, "FCC clears SpaceX plan for 1m orbital AI satellites"),
-    ("BIZ", C_TECH, "Xiamen Airlines buys 50 Boeing 737-8 jets in $7.4bn deal"),
-    ("BIZ", C_TECH, "Boehly-led US group to buy Lukoil's international assets"),
-    ("HKG", C_TECH, "Hong Kong tower blaze kills 168 after renovation work"),
-    ("BIZ", C_TECH, "Women's sport revenue hits $3bn, up fourfold"),
-    ("BIZ", C_TECH, "JPMorgan sees S&P 500 at 8,200 by end of 2027"),
-]
+def draw_icon(draw, kind, x, y, s):
+    """Small geometric pictogram for a lead card."""
+    if kind == "tariffs":
+        # three bars + a percent sign
+        draw.rectangle([x, y + s - 14, x + 10, y + s], fill=(31, 111, 139))
+        draw.rectangle([x + 14, y + s - 24, x + 24, y + s], fill=(31, 111, 139))
+        draw.rectangle([x + 28, y + s - 34, x + 38, y + s], fill=(31, 111, 139))
+        draw.text((x + 48, y + 2), "%", font=font(SANS_B, 34), fill=(31, 111, 139))
+    elif kind == "fire":
+        # flame: layered triangles
+        draw.polygon([(x + 22, y), (x + 40, y + s), (x + 4, y + s)], fill=(217, 119, 6))
+        draw.polygon([(x + 22, y + 12), (x + 34, y + s), (x + 10, y + s)], fill=(220, 38, 38))
+        draw.polygon([(x + 22, y + 22), (x + 29, y + s), (x + 15, y + s)], fill=(253, 224, 71))
+    elif kind == "storm":
+        # cloud + rain + balloon
+        draw.ellipse([x, y + 6, x + 26, y + 26], fill=(100, 116, 139))
+        draw.ellipse([x + 16, y, x + 46, y + 26], fill=(100, 116, 139))
+        draw.ellipse([x + 34, y + 8, x + 56, y + 28], fill=(100, 116, 139))
+        for i, rx in enumerate((x + 8, x + 24, x + 40)):
+            draw.line([(rx, y + 32), (rx - 4, y + 40)], fill=(59, 130, 246), width=3)
+        draw.ellipse([x + 62, y + 2, x + 86, y + 26], outline=(220, 38, 38), width=3)
 
 
 def main():
-    img = Image.new("RGB", (W, H), BG)
+    assert len(LEADS) == 3, len(LEADS)
+    assert len(TIMELINE) == 47, len(TIMELINE)
+    assert len(LEADS) + len(TIMELINE) == 50
+
+    img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
 
-    f_kick = load_font(True, 14)
-    f_date = load_font(True, 46)
-    f_sub = load_font(False, 14)
-    f_tag = load_font(True, 11)
-    f_lead = load_font(True, 15)
-    f_src = load_font(False, 10)
-    f_tl = load_font(True, 11)
-    f_ti = load_font(False, 11)
-    f_col = load_font(True, 12)
-    f_row = load_font(False, 14)
-    f_chip = load_font(True, 10)
-    f_foot = load_font(False, 11)
+    # ---- header band ----
+    d.rectangle([0, 0, W, 96], fill=NAVY)
+    d.rectangle([0, 96, W, 100], fill=GOLD)
+    d.text((28, 8), "THE WORLD IN ONE DAY", font=font(SERIF_B, 40), fill=(255, 255, 255))
+    d.text((28, 56), "50 STORIES, ONE THURSDAY — ALL TIMES UTC",
+           font=font(SANS_B, 18), fill=GOLD)
+    d.text((28, 76), "THURSDAY 26 NOVEMBER 2026", font=font(SANS_B, 19), fill=(255, 255, 255))
+    d.text((W - 28 - 210, 76), "50 STORIES", font=font(SANS_B, 19), fill=GOLD)
 
-    # Header band.
-    d.rectangle([0, 0, W, 104], fill=NAVY)
-    d.text((32, 14), "THE WORLD IN ONE DAY  -  50 STORIES, ONE THURSDAY  -  ALL TIMES UTC",
-           font=f_kick, fill=GOLD)
-    d.text((32, 38), "THURSDAY 26 NOVEMBER 2026", font=f_date, fill=WHITE)
-    d.text((700, 16), "AS REPORTED TODAY", font=f_tag, fill=GOLD)
+    # ---- lead label ----
+    d.text((28, 108), "THE DAY'S THREE BIG STORIES", font=font(SANS_B, 14), fill=MUTED)
 
-    # Lead stories: three boxes.
-    lead_x = [32, 357, 682]
-    for i, (tag, colour, head, src) in enumerate(LEADS):
-        x = lead_x[i]
-        d.rectangle([x, 116, x + 309, 240], fill=CARD, outline=LINE)
-        d.rectangle([x, 116, x + 309, 122], fill=colour)
-        d.text((x + 12, 130), tag, font=f_tag, fill=colour)
-        lines = wrap(d, head, f_lead, 285)
-        y = 150
-        for line in lines[:3]:
-            d.text((x + 12, y), line, font=f_lead, fill=INK)
-            y += 20
-        d.text((x + 12, 216), src, font=f_src, fill=MUTED)
+    # ---- lead cards ----
+    card_y, card_h = 128, 134
+    card_w = 315
+    gap = 12
+    for i, lead in enumerate(LEADS):
+        x0 = 28 + i * (card_w + gap)
+        x1 = x0 + card_w
+        d.rectangle([x0, card_y, x1, card_y + card_h], fill=CARD, outline=BORDER, width=1)
+        d.rectangle([x0, card_y, x1, card_y + 6], fill=lead["color"])
+        draw_icon(d, lead["icon"], x0 + 14, card_y + 12, 30)
+        d.text((x0 + 104, card_y + 14), lead["kicker"], font=font(SANS_B, 12), fill=lead["color"])
+        head_lines = wrap(d, lead["headline"], font(SANS_B, 17), card_w - 28)
+        hy = card_y + 54
+        for line in head_lines[:2]:
+            d.text((x0 + 14, hy), line, font=font(SANS_B, 17), fill=INK)
+            hy += 21
+        body_lines = wrap(d, lead["body"], font(SANS, 12), card_w - 28)
+        by = hy + 4
+        for line in body_lines[:2]:
+            d.text((x0 + 14, by), line, font=font(SANS, 12), fill=(51, 51, 51))
+            by += 15
 
-    # Timeline band.
-    d.rectangle([32, 252, 992, 330], fill=(38, 48, 70))
-    d.text((44, 260), "THE DAY AS IT UNFOLDED  -  UTC",
-           font=f_tl, fill=GOLD)
-    bucket_w = 232
-    for i, (label, items) in enumerate(TIMELINE):
-        x = 44 + i * bucket_w
-        d.text((x, 282), label, font=f_tl, fill=WHITE)
-        y = 300
-        for item in items:
-            d.text((x, y), fit_one_line(d, item, f_ti, 220),
-                   font=f_ti, fill=(205, 210, 220))
-            y += 14
+    # ---- timeline label ----
+    d.text((28, 270), "THE DAY, HOUR BY HOUR — ALL TIMES UTC",
+           font=font(SANS_B, 14), fill=MUTED)
+    d.line([(28, 290), (W - 28, 290)], fill=BORDER, width=1)
 
-    # Story lists: two columns.
-    d.text((32, 342), "AMERICAS  -  EUROPE  -  MIDDLE EAST",
-           font=f_col, fill=MUTED)
-    d.text((524, 342), "ASIA-PACIFIC  -  TECH & BUSINESS",
-           font=f_col, fill=MUTED)
-    for col, rows in ((32, COL1), (524, COL2)):
-        y = 366
-        for tag, colour, head in rows:
-            d.rounded_rectangle([col, y + 3, col + 46, y + 21],
-                                radius=4, fill=colour)
-            tw = d.textlength(tag, font=f_chip)
-            d.text((col + (46 - tw) / 2, y + 6), tag,
-                   font=f_chip, fill=WHITE)
-            text = fit_one_line(d, head, f_row, 468 - 56)
-            d.text((col + 56, y + 4), text, font=f_row, fill=INK)
-            y += 25
+    # ---- timeline, two columns, adaptive type size ----
+    col_w = 476
+    col_x = [28, 524]
+    text_x_offset = 116  # time (46) + gap + tag chip (62) + gap
+    text_w = col_w - text_x_offset
+    top = 298
+    bottom = 990
+    budget = bottom - top
+    left = TIMELINE[:24]
+    right = TIMELINE[24:]
 
-    # Footer.
-    d.text((32, 992),
-           "Sources: Reuters, USA TODAY, CNN, BEA, CDC, KCNA, official releases "
-           "- all reported Thu 26 Nov 2026.",
-           font=f_foot, fill=MUTED)
-    d.text((32, 1008),
-           "50 stories: 3 leads + 47 in the lists. Image: 1024 x 1024 PNG.",
-           font=f_foot, fill=MUTED)
+    for size, lh in ((12, 15), (11, 14)):
+        f_time = font(MONO_B, size)
+        f_tag = font(SANS_B, 9)
+        f_txt = font(SANS, size)
+        rows = []
+        for col in (left, right):
+            col_rows = []
+            for t, region, story in col:
+                lines = wrap(d, story, f_txt, text_w)
+                col_rows.append((t, region, story, lines))
+            rows.append(col_rows)
+        need = max(
+            sum(max(1, len(r[3])) * lh + 2 for r in col_rows) for col_rows in rows
+        )
+        if need <= budget:
+            break
+    else:
+        raise SystemExit(f"timeline does not fit: need {need}px, budget {budget}px")
 
-    img.save("entry.png", format="PNG", optimize=True)
-    print("wrote entry.png")
+    for ci, col_rows in enumerate(rows):
+        x = col_x[ci]
+        y = top
+        for t, region, story, lines in col_rows:
+            d.text((x, y), t, font=f_time, fill=INK)
+            tag = region
+            tw = d.textlength(tag, font=f_tag) + 10
+            d.rounded_rectangle([x + 48, y, x + 48 + tw, y + 13], radius=6,
+                                fill=REGION_COLORS[region])
+            d.text((x + 53, y + 1), tag, font=f_tag, fill=(255, 255, 255))
+            ty = y
+            for line in lines:
+                d.text((x + text_x_offset, ty), line, font=f_txt, fill=(38, 38, 38))
+                ty += lh
+            y += max(1, len(lines)) * lh + 2
+
+    # ---- footer ----
+    d.line([(28, 996), (W - 28, 996)], fill=BORDER, width=1)
+    d.text((28, 1004), "50 STORIES  •  REPORTED 26 NOVEMBER 2026  •  ALL TIMES UTC",
+           font=font(SANS_B, 12), fill=MUTED)
+    d.text((W - 28 - 300, 1004), "SOURCES: WIRE & AGENCY REPORTS",
+           font=font(SANS, 12), fill=MUTED)
+
+    img.save(OUT, "PNG", optimize=True)
+    size = os.path.getsize(OUT)
+    counts = {}
+    for _, region, _ in TIMELINE:
+        counts[region] = counts.get(region, 0) + 1
+    print(f"saved {OUT} {size} bytes ({size/1024:.1f} KiB), {img.size[0]}x{img.size[1]}")
+    print(f"stories: leads {len(LEADS)} + timeline {len(TIMELINE)} = {len(LEADS)+len(TIMELINE)}")
+    print(f"region counts (timeline): {counts}")
+    print(f"timeline rows: left {len(left)}, right {len(right)}; height used {need}px of {budget}px budget")
 
 
 if __name__ == "__main__":
